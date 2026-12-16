@@ -135,7 +135,7 @@ function toImageData(img) {
 function loadShot(file) {
   const url = URL.createObjectURL(file);
   const im = new Image();
-  im.onload = () => { imgData = toImageData(im); shotMsg('图片已载入，点「识别」'); };
+  im.onload = () => { imgData = toImageData(im); shotMsg('图片已载入，识别中…'); setTimeout(recognizeShot, 60); }; // autoRecognize
   im.onerror = () => shotMsg('图片读取失败');
   im.src = url;
 }
