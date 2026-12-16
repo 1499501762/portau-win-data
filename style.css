@@ -100,3 +100,11 @@ table.stt tr.cur td { background: #22302a; }
 .slot .suitimg { width: 22px; height: 22px; }
 
 .chip .suitimg { width: 14px; height: 14px; vertical-align: -2px; margin-left: 2px; }
+
+/* ---- suit picker ---- */
+.suitpicker { position: absolute; z-index: 60; display: flex; gap: 4px; padding: 6px; border-radius: 10px;
+  background: #1b2822; border: 1px solid #46614f; box-shadow: 0 8px 24px rgba(0,0,0,.45); }
+.suitpicker[hidden] { display: none; }
+.suitpicker button { width: 34px; height: 34px; padding: 0; display: flex; align-items: center; justify-content: center; border-radius: 7px; }
+.suitpicker button.sel { outline: 2px solid var(--gold); }
+.suitpicker .suitimg { width: 20px; height: 20px; }

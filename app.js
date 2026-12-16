@@ -42,11 +42,7 @@ function buildEditor() {
       sel.value = String(hands[seat][i]);
       sel.onchange = () => { hands[seat][i] = +sel.value; if (+sel.value === 0) { suits[seat][i] = -1; drawSuit(seat, i); } };
       const sb = document.createElement('button'); sb.type = 'button'; sb.className = 'suitbtn';
-      sb.onclick = () => {
-        const cur = suits[seat][i];
-        suits[seat][i] = cur < 1 ? 1 : (cur >= 4 ? -1 : cur + 1);
-        drawSuit(seat, i);
-      };
+      sb.onclick = ev => openSuitPicker(sb, seat, i);
       wrap.appendChild(sel); wrap.appendChild(sb);
       cont.appendChild(wrap);
       drawSuit(seat, i);
@@ -60,6 +56,44 @@ function buildEditor() {
     bv.appendChild(b);
   }
   renderBoard();
+}
+let pickerEl = null, pickerCtx = null;
+function initSuitPicker() {
+  const p = document.createElement('div'); p.id = 'suitPicker'; p.className = 'suitpicker'; p.hidden = true;
+  const mk = (s) => {
+    const b = document.createElement('button'); b.type = 'button'; b.dataset.s = String(s);
+    b.innerHTML = s < 1 ? '?' : suitImg(s);
+    b.title = s < 1 ? '未知' : (SUITNAMES[s] || '');
+    b.onclick = ev => {
+      ev.stopPropagation();
+      if (pickerCtx) { suits[pickerCtx.seat][pickerCtx.i] = s; drawSuit(pickerCtx.seat, pickerCtx.i); }
+      p.hidden = true;
+    };
+    return b;
+  };
+  p.appendChild(mk(-1));
+  for (let s2 = 1; s2 <= 4; s2++) p.appendChild(mk(s2));
+  document.body.appendChild(p);
+  pickerEl = p;
+  document.addEventListener('click', e => {
+    if (p.hidden) return;
+    if (p.contains(e.target) || (e.target.closest && e.target.closest('.suitbtn'))) return;
+    p.hidden = true;
+  });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') p.hidden = true; });
+}
+function openSuitPicker(btn, seat, i) {
+  if (!pickerEl) return;
+  pickerCtx = { seat, i };
+  const cur = suits[seat][i];
+  [...pickerEl.children].forEach(b => b.classList.toggle('sel', +b.dataset.s === cur));
+  pickerEl.hidden = false;
+  const r = btn.getBoundingClientRect();
+  const w = pickerEl.offsetWidth || 200;
+  let left = r.left + window.scrollX;
+  if (left + w > document.documentElement.clientWidth) left = document.documentElement.clientWidth - w - 6;
+  pickerEl.style.left = Math.max(4, left) + 'px';
+  pickerEl.style.top = (r.bottom + window.scrollY + 4) + 'px';
 }
 function drawSuit(seat, i) {
   const cont = $(seat === 'me' ? 'myHandView' : 'oppHandView');
@@ -241,6 +275,7 @@ async function doQuery() {
 
 /* ------------- events ------------- */
 buildEditor();
+initSuitPicker();
 $('shotFile').onchange = e => { const f = e.target.files && e.target.files[0]; if (f) loadShot(f); };
 $('btnRecognize').onclick = recognizeShot;
 $('btnQuery').onclick = doQuery;
