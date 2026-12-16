@@ -1,0 +1,35 @@
+:root { color-scheme: dark; }
+* { box-sizing: border-box; }
+body { margin: 0; font: 15px/1.5 system-ui, "Segoe UI", "Microsoft YaHei", sans-serif; background: #14161a; color: #e7e9ee; }
+header { padding: 18px 22px 6px; }
+h1 { margin: 0 0 6px; font-size: 21px; }
+h2 { margin: 0 0 10px; font-size: 15px; color: #c9d1e0; font-weight: 600; }
+main { padding: 8px 22px 40px; max-width: 980px; }
+.hint { color: #8f98a8; font-size: 12.5px; }
+.panel { border: 1px solid #262b33; border-radius: 10px; padding: 14px 16px; margin: 12px 0; background: #1a1d23; }
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin: 8px 0; }
+label { display: inline-flex; align-items: center; gap: 6px; color: #c3cad7; }
+select, input[type=number], input[type=file] { background: #12151a; color: #e7e9ee; border: 1px solid #333a45; border-radius: 6px; padding: 3px 6px; font-size: 14px; }
+select.cardsel { min-width: 3.2em; text-align: center; }
+.seat { color: #8f98a8; width: 2.4em; }
+.hand { display: inline-flex; gap: 6px; }
+button { background: #2a3140; color: #e7e9ee; border: 1px solid #3d4757; border-radius: 6px; padding: 5px 14px; cursor: pointer; font-size: 14px; }
+button:hover { background: #333c4e; }
+button.primary { background: #2f6fed; border-color: #2f6fed; }
+button.primary:hover { background: #3f7cf2; }
+.file { cursor: pointer; }
+.file input { max-width: 180px; }
+.preview img { display: block; max-width: 100%; max-height: 300px; border-radius: 6px; margin-top: 6px; }
+.preview img:not([src]) { display: none; }
+#result { margin-top: 10px; }
+.kv { display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px; margin: 10px 0 4px; color: #9aa4b5; font-size: 13px; }
+.kv code { color: #e7e9ee; font-size: 14px; }
+table.stt { border-collapse: collapse; margin: 6px 0 4px; font-size: 13.5px; }
+table.stt th, table.stt td { border: 1px solid #2c333e; padding: 3px 10px; }
+table.stt th { color: #9aa4b5; font-weight: 500; }
+table.stt tr.cur td { background: #232936; }
+.st { font-weight: 600; }
+.st.w { color: #55d98a; } .st.u { color: #e9c46a; } .st.l { color: #f07c7c; } .st.na { color: #6a7280; }
+.order { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0; }
+.chip { padding: 1px 6px; border-radius: 4px; background: #222833; border: 1px solid #333c4a; font-size: 12.5px; }
+.chip.used { opacity: .35; }

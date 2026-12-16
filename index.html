@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Portau · 必胜数据</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>Portau · 必胜数据</h1>
+  <p class="hint">输入开局 9 张（起始牌 + 双方各 4 张手牌）→ 查这副发牌的 47 张抽牌顺序，<br>
+  以及「必胜 / 未定 / 无必胜」判定（来自 13.4 万局全量强制必胜搜索的预计算表）。纯静态页面，数据只读。</p>
+</header>
+<main>
+  <section class="panel">
+    <h2>1 · 截图识别（可选）</h2>
+    <div class="row">
+      <label class="file">选择截图 <input type="file" id="shotFile" accept="image/*"></label>
+      <button id="btnRecognize">识别</button>
+      <span id="shotMsg" class="hint"></span>
+    </div>
+    <div class="preview"><img id="shotPreview" alt=""></div>
+    <p class="hint">支持 Ctrl+V 直接粘贴截图。识别结果填入下方字段，<b>都可以手改</b>。</p>
+  </section>
+
+  <section class="panel">
+    <h2>2 · 开局（可手改）</h2>
+    <div class="row">
+      <label>起始牌 <select id="starter"></select></label>
+      <label>谁先手 <select id="turn"><option value="0">我方</option><option value="1">对方</option></select></label>
+      <label>已抽走 <input type="number" id="consumed" min="0" max="47" value="0"> 张</label>
+    </div>
+    <div class="row handrow"><span class="seat">我方</span><span id="myHand" class="hand"></span></div>
+    <div class="row handrow"><span class="seat">对方</span><span id="oppHand" class="hand"></span></div>
+    <div class="row">
+      <button id="btnQuery" class="primary">查询</button>
+      <span id="queryMsg" class="hint"></span>
+    </div>
+    <div id="result"></div>
+  </section>
+</main>
+<script src="vision/ranks.js"></script>
+<script src="vision/court-refs.js"></script>
+<script src="vision/suit-templates.js"></script>
+<script src="vision/hud.js"></script>
+<script src="vision/vision.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
