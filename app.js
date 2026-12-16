@@ -149,7 +149,7 @@ async function doQuery() {
     if (!rec) { msg('没有找到这个开局：手牌点数可能识别错了，请更正后再查'); $('result').innerHTML = ''; return; }
     renderResult(key, oi, a, b, rec);
     msg('查询完成');
-  } catch (e) { msg('查询失败：' + (e && e.message || e)); }
+  } catch (e) { msg('查询失败：' + (e && e.message || e) + '（若用 file:// 直接打开，请改用本地静态服务器访问）'); }
 }
 
 /* ---------- events ---------- */
@@ -157,6 +157,12 @@ setupSelects();
 $('shotFile').onchange = e => { const f = e.target.files && e.target.files[0]; if (f) loadShot(f); };
 $('btnRecognize').onclick = recognizeShot;
 $('btnQuery').onclick = doQuery;
+$('btnExample').onclick = () => {
+  $('starter').value = '1';
+  setHand('me', [2,3,6,12]); setHand('opp', [1,4,5,11]);
+  $('turn').value = '1'; $('consumed').value = '0';
+  doQuery();
+};
 window.addEventListener('paste', e => {
   const items = e.clipboardData && e.clipboardData.items;
   if (!items) return;
