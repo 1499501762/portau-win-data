@@ -1,22 +1,30 @@
-/* Portau · 必胜数据 —— 牌桌视图 + 抽牌步进 */
+/* Portau · 必胜数据 —— 牌桌视图 + 抽牌步进 + 花色标记 */
 (() => {
 'use strict';
 const $ = id => document.getElementById(id);
 const RANKS = ['A','2','3','4','5','6','7','8','9','10','J','Q','K'];
 const rankName = r => r === 0 ? '鬼' : (RANKS[r - 1] || String(r));
 const DEC = '0123456789ABCD';
+const SUITNAMES = [null, '月亮', '花朵', '太阳', '核心'];
 
 let meta = null;
 const bucketCache = new Map();
 let imgData = null;
 const hands = { me: [-1,-1,-1,-1], opp: [-1,-1,-1,-1] };
+const suits = { me: [-1,-1,-1,-1], opp: [-1,-1,-1,-1] };
 let board = Array(13).fill(0);       // 0 空 / 1 有牌 / 2 鬼
-let deck = null;                      // 47 ranks
-let recNow = null, keyNow = null, oiNow = 0;
+let boardSuit = Array(13).fill(0);
+let deck = null;
+let recNow = null, keyNow = null, suitSeq = null;
 
 function fnv(s) { let h = 2166136261 >>> 0; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } return h >>> 0; }
 function msg(t) { $('queryMsg').textContent = t || ''; }
 function shotMsg(t) { $('shotMsg').textContent = t || ''; }
+function suitImg(s) {
+  const ic = globalThis.portauSuitIcons && portauSuitIcons.icons && portauSuitIcons.icons[s];
+  if (!ic) return '';
+  return '<img class="suitimg" alt="' + (SUITNAMES[s] || '') + '" title="' + (SUITNAMES[s] || '') + '" src="' + ic + '">';
+}
 
 /* ------------- editors ------------- */
 function buildEditor() {
@@ -26,39 +34,60 @@ function buildEditor() {
   for (const seat of ['me', 'opp']) {
     const cont = $(seat === 'me' ? 'myHandView' : 'oppHandView'); cont.innerHTML = '';
     for (let i = 0; i < 4; i++) {
+      const wrap = document.createElement('div'); wrap.className = 'cardwrap';
       const sel = document.createElement('select'); sel.className = 'cardsel';
       sel.appendChild(new Option('?', '-1'));
       sel.appendChild(new Option('鬼', '0'));
       for (let r = 1; r <= 13; r++) sel.appendChild(new Option(RANKS[r - 1], String(r)));
       sel.value = String(hands[seat][i]);
-      sel.onchange = () => { hands[seat][i] = +sel.value; };
-      cont.appendChild(sel);
+      sel.onchange = () => { hands[seat][i] = +sel.value; if (+sel.value === 0) { suits[seat][i] = -1; drawSuit(seat, i); } };
+      const sb = document.createElement('button'); sb.type = 'button'; sb.className = 'suitbtn';
+      sb.onclick = () => {
+        const cur = suits[seat][i];
+        suits[seat][i] = cur < 1 ? 1 : (cur >= 4 ? -1 : cur + 1);
+        drawSuit(seat, i);
+      };
+      wrap.appendChild(sel); wrap.appendChild(sb);
+      cont.appendChild(wrap);
+      drawSuit(seat, i);
     }
   }
   const bv = $('boardView'); bv.innerHTML = '';
   for (let r = 1; r <= 13; r++) {
     const b = document.createElement('button'); b.className = 'slot'; b.type = 'button';
     b.innerHTML = '<span class="rk">' + RANKS[r - 1] + '</span><span class="val"></span>';
-    b.onclick = () => { board[r - 1] = (board[r - 1] + 1) % 3; renderBoard(); syncStarterFromBoard(); };
+    b.onclick = () => { board[r - 1] = (board[r - 1] + 1) % 3; if (!board[r - 1]) boardSuit[r - 1] = 0; renderBoard(); syncStarterFromBoard(); };
     bv.appendChild(b);
   }
   renderBoard();
+}
+function drawSuit(seat, i) {
+  const cont = $(seat === 'me' ? 'myHandView' : 'oppHandView');
+  const wrap = cont.children[i]; if (!wrap) return;
+  const s = suits[seat][i];
+  wrap.querySelector('.suitbtn').innerHTML = s >= 1 ? suitImg(s) : '✦';
+  wrap.classList.toggle('hasSuit', s >= 1);
 }
 function renderBoard() {
   [...$('boardView').children].forEach((b, i) => {
     const v = board[i];
     b.className = 'slot' + (v === 1 ? ' on' : v === 2 ? ' joker' : '');
-    b.querySelector('.val').textContent = v === 1 ? '●' : v === 2 ? '鬼' : '';
+    const el = b.querySelector('.val');
+    if (v === 1) el.innerHTML = (boardSuit[i] >= 1 ? suitImg(boardSuit[i]) : '●');
+    else if (v === 2) el.textContent = '鬼';
+    else el.textContent = '';
   });
 }
 function syncStarterFromBoard() {
   const filled = board.map((v, i) => v ? i + 1 : 0).filter(Boolean);
   if (filled.length === 1 && board[filled[0] - 1] === 1) $('starter').value = String(filled[0]);
 }
-function setHand(seat, arr) {
+function setHand(seat, arr, suitArr) {
   hands[seat] = arr.map(v => (Number.isInteger(v) && v >= 0 && v <= 13) ? v : -1);
+  if (suitArr) suits[seat] = suitArr.map(v => (Number.isInteger(v) && v >= 1 && v <= 4) ? v : -1);
   const cont = $(seat === 'me' ? 'myHandView' : 'oppHandView');
-  [...cont.querySelectorAll('select')].forEach((sel, i) => { sel.value = String(hands[seat][i]); });
+  [...cont.querySelectorAll('select.cardsel')].forEach((sel, i) => { sel.value = String(hands[seat][i]); });
+  for (let i = 0; i < 4; i++) drawSuit(seat, i);
 }
 
 /* ------------- screenshot ------------- */
@@ -82,6 +111,7 @@ function recognizeShot() {
   try {
     const x = scanPortau(imgData, []);
     board = (x.board || []).map(b => b && b.taken ? (b.joker ? 2 : 1) : 0);
+    boardSuit = (x.board || []).map(b => b && b.taken && b.suit && b.suit.suit >= 1 && b.suit.suit <= 4 ? b.suit.suit : 0);
     renderBoard();
     const grab = arr => (arr || []).slice(0, 4).map(c => {
       if (!c) return -1;
@@ -89,7 +119,9 @@ function recognizeShot() {
       if (Number.isInteger(c.rawRank)) return c.rawRank;
       return c.joker ? 0 : -1;
     });
-    setHand('me', grab(x.me)); setHand('opp', grab(x.opp));
+    const grabSuit = arr => (arr || []).slice(0, 4).map(c => c && c.suit && c.suit.suit >= 1 && c.suit.suit <= 4 ? c.suit.suit : -1);
+    setHand('me', grab(x.me), grabSuit(x.me));
+    setHand('opp', grab(x.opp), grabSuit(x.opp));
     if (x.actor === 'me' || x.actor === 'opp') $('actor').value = x.actor;
     try {
       const sc = readPortauScores(imgData);
@@ -125,6 +157,35 @@ function statusText(c) {
   if (c === 'L') return '<span class="st l">无必胜</span>';
   return '<span class="st na">—</span>';
 }
+function obsPattern() {
+  const starter = +$('starter').value;
+  const sSuit = (starter >= 1 && board[starter - 1] === 1 && boardSuit[starter - 1] >= 1) ? boardSuit[starter - 1] : 0;
+  if (hands.me.some(v => v < 0) || hands.opp.some(v => v < 0)) return null;
+  const mk = (r, su) => { const arr = r.map((v, i) => ({ r: v, s: su[i] })); arr.sort((p, q) => (p.r - q.r) || (p.s - q.s)); return arr; };
+  const meArr = mk(hands.me, suits.me), oppArr = mk(hands.opp, suits.opp);
+  if (meArr.concat(oppArr).some(x => x.s < 1)) return null;
+  const meStr = hands.me.slice().sort((x, y) => x - y).join(',');
+  const oppStr = hands.opp.slice().sort((x, y) => x - y).join(',');
+  const first = meStr <= oppStr ? meArr : oppArr, second = meStr <= oppStr ? oppArr : meArr;
+  return String(sSuit) + first.map(x => x.s).join('') + second.map(x => x.s).join('');
+}
+function matchSuitSeq(rec) {
+  const sp = rec && rec.sp ? rec.sp : [];
+  if (!sp.length) return null;
+  const pat = obsPattern();
+  if (!pat) return null;
+  if (pat[0] !== '0') {
+    const hit = sp.find(x => x.p === pat);
+    if (hit) return hit.s;
+  }
+  // starter suit unknown (or full pattern missed): match the 8 hand suits only
+  const suffix = pat.slice(1);
+  if (suffix.indexOf('0') < 0) {
+    const cands = sp.filter(x => x.p.slice(1) === suffix);
+    if (cands.length === 1) return cands[0].s;
+  }
+  return null;
+}
 function renderResult() {
   if (!recNow) { $('result').innerHTML = ''; return; }
   const s = recNow.s || '----';
@@ -146,9 +207,13 @@ function renderDeck() {
   const el = $('deckView');
   const cons = Math.max(0, Math.min(47, +$('consumed').value || 0));
   if (!deck) { el.innerHTML = ''; $('deckInfo').textContent = ''; $('nextHint').textContent = ''; return; }
-  $('deckInfo').textContent = '共 47 张 · 已抽 ' + cons;
+  $('deckInfo').textContent = '共 47 张 · 已抽 ' + cons + (suitSeq ? ' · 含花色（按识别到的花色匹配）' : ' · 仅点数（花色未匹配）');
   let h = '';
-  deck.forEach((r, i) => { h += '<span class="chip' + (i < cons ? ' used' : '') + (i === cons ? ' next' : '') + '">' + rankName(r) + '</span>'; });
+  deck.forEach((r, i) => {
+    let inner = rankName(r);
+    if (suitSeq) { const su = +suitSeq[i]; if (su >= 1) inner += suitImg(su); }
+    h += '<span class="chip' + (i < cons ? ' used' : '') + (i === cons ? ' next' : '') + '">' + inner + '</span>';
+  });
   el.innerHTML = h;
   const nxt = deck.slice(cons, cons + 5).map(rankName);
   $('nextHint').textContent = nxt.length ? ('接下来: ' + nxt.join(' ')) : '（牌序已用尽）';
@@ -168,6 +233,7 @@ async function doQuery() {
     if (!rec) { msg('没有找到这个开局：手牌点数可能识别错了，请更正后再查'); recNow = null; deck = null; renderResult(); renderDeck(); return; }
     recNow = rec; keyNow = key;
     deck = rec.d.split('').map(ch => DEC.indexOf(ch));
+    suitSeq = matchSuitSeq(rec);
     renderResult(); renderDeck();
     msg('查询完成');
   } catch (e) { msg('查询失败：' + (e && e.message || e) + '（若是 file:// 打开，请用静态服务器访问）'); }
@@ -180,7 +246,7 @@ $('btnRecognize').onclick = recognizeShot;
 $('btnQuery').onclick = doQuery;
 $('btnExample').onclick = () => {
   $('starter').value = '1';
-  setHand('me', [2,3,6,12]); setHand('opp', [1,4,5,11]);
+  setHand('me', [2,3,6,12], [-1,-1,-1,-1]); setHand('opp', [1,4,5,11], [-1,-1,-1,-1]);
   $('turn').value = '1';
   $('consumed').value = '0';
   doQuery();

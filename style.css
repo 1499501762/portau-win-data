@@ -90,3 +90,13 @@ table.stt tr.cur td { background: #22302a; }
   .slot { width: 46px; height: 64px; }
   .handline select.cardsel { width: 52px; height: 72px; font-size: 17px; }
 }
+
+/* ---- suit marks ---- */
+.cardwrap { position: relative; display: inline-block; }
+.suitbtn { position: absolute; right: -5px; bottom: -5px; width: 24px; height: 24px; padding: 0; border-radius: 50%;
+  background: #26382d; border: 1px solid #46614f; color: #cfe0d5; font-size: 12px; line-height: 1; display: flex; align-items: center; justify-content: center; }
+.suitimg { width: 18px; height: 18px; display: inline-block; vertical-align: -3px; }
+.suitbtn .suitimg { width: 17px; height: 17px; display: block; }
+.slot .suitimg { width: 22px; height: 22px; }
+
+.chip .suitimg { width: 14px; height: 14px; vertical-align: -2px; margin-left: 2px; }
