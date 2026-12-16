@@ -335,9 +335,39 @@ async function doQuery() {
   } catch (e) { msg('查询失败：' + (e && e.message || e) + '（若是 file:// 打开，请用静态服务器访问）'); }
 }
 
+function fmtBudget(b) {
+  if (b >= 1e9) return (b / 1e9).toFixed(b % 1e9 ? 1 : 0) + 'B';
+  if (b >= 1e6) return (b / 1e6).toFixed(b % 1e6 ? 1 : 0) + 'M';
+  if (b >= 1e3) return (b / 1e3).toFixed(0) + 'k';
+  return String(b);
+}
+function renderProgress(p) {
+  const el = $('progressView'); if (!el) return;
+  if (!p) { el.textContent = '进度数据不可用'; return; }
+  const st = p.status || {};
+  const n = p.total || 1;
+  const bar = (v, max) => '<div class="bar"><i style="width:' + Math.max(0, Math.min(100, 100 * v / (max || 1))).toFixed(1) + '%"></i></div>';
+  let h = '';
+  h += '<div class="pgline">判定：<b class="st w">必胜 ' + (st.W || 0).toLocaleString() + '</b> (' + (100 * (st.W || 0) / n).toFixed(1) + '%)　·　未定 ' + (st.U || 0).toLocaleString() + '　·　无必胜 ' + (st.L || 0).toLocaleString() + '</div>';
+  h += bar(st.W || 0, n);
+  const gd = p.guidance || {};
+  h += '<div class="pgline">必胜指导覆盖率：<b>' + (gd.covered || 0).toLocaleString() + ' / ' + n.toLocaleString() + ' = ' + (gd.coveragePct || 0) + '%</b>（占必胜局面 ' + (gd.coverageOfWinPct || 0) + '%）</div>';
+  h += bar(gd.covered || 0, n);
+  for (const t of (p.tiers || [])) {
+    h += '<div class="pgline">' + fmtBudget(t.budget) + ' 档：' + (t.n || 0).toLocaleString() + ' / ' + (t.expected || 0).toLocaleString() + '　(W ' + (t.w || 0).toLocaleString() + ' / U ' + (t.u || 0).toLocaleString() + ')' + (t.running ? '　⏳ 进行中' : '　✅ 完成') + '</div>';
+    h += bar(t.n || 0, t.expected || 1);
+  }
+  h += '<div class="hint">更新于 ' + (p.updatedAt || '') + '</div>';
+  el.innerHTML = h;
+}
+async function loadProgress() {
+  try { const r = await fetch('data/progress.json', { cache: 'no-store' }); if (r.ok) renderProgress(await r.json()); } catch (e) {}
+}
 /* ------------- events ------------- */
 buildEditor();
 initSuitPicker();
+loadProgress();
+setInterval(loadProgress, 30000);
 $('shotFile').onchange = e => { const f = e.target.files && e.target.files[0]; if (f) loadShot(f); };
 $('btnRecognize').onclick = recognizeShot;
 $('btnQuery').onclick = doQuery;

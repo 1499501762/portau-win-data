@@ -122,3 +122,8 @@ table.stt tr.cur td { background: #22302a; }
 #guide .line li.chance { color: var(--amber); list-style: square; }
 
 .gline { margin: 2px 0 4px; font-size: 14px; color: var(--gold); }
+
+/* ---- progress ---- */
+.pgline { margin: 6px 0 2px; color: #cfe0d5; font-size: 13px; }
+.bar { height: 6px; background: #223029; border-radius: 4px; overflow: hidden; margin: 0 0 6px; }
+.bar > i { display: block; height: 100%; background: linear-gradient(90deg, #3c9a63, #e6c07b); }

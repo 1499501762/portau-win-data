@@ -1,0 +1,1 @@
+{"updatedAt":"2026-12-16T23:52:15.058Z","total":134708,"status":{"W":133493,"U":1215,"L":0},"guidance":{"covered":51777,"coveragePct":38.44,"coverageOfWinPct":38.79},"tiers":[{"budget":30000,"expected":134708,"n":134708,"w":51777,"u":82931,"running":false},{"budget":20000000,"expected":82931,"n":2126,"w":1382,"u":744,"running":true}]}
