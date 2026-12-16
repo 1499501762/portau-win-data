@@ -108,3 +108,8 @@ table.stt tr.cur td { background: #22302a; }
 .suitpicker button { width: 34px; height: 34px; padding: 0; display: flex; align-items: center; justify-content: center; border-radius: 7px; }
 .suitpicker button.sel { outline: 2px solid var(--gold); }
 .suitpicker .suitimg { width: 20px; height: 20px; }
+
+/* ---- starter info badge ---- */
+.starterlabel { position: relative; }
+.starterlabel .info { position: absolute; top: -7px; right: -13px; width: 16px; height: 16px; border-radius: 50%; background: #3a5142; border: 1px solid #527058; color: #d7e6da; font-size: 11px; font-style: normal; line-height: 14px; text-align: center; cursor: help; user-select: none; }
+.starterlabel .info:hover { background: #4c6a56; }

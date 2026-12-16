@@ -38,7 +38,7 @@
 
   <section class="panel">
     <div class="row">
-      <label>起始牌 <select id="starter"></select></label>
+      <label class="starterlabel">起始牌 <select id="starter"></select><span class="info" title="起始牌 = 开局时桌面上的唯一那张牌。规则：洗牌发完 8 张手牌后，从牌堆末尾往前找第一张非鬼牌，把它放在桌面作为「起始牌」；之后出牌都按 A→K 的牌位进行。截图里桌面上只有这一张牌时才能自动识别开局。">i</span></label>
       <label>谁先手 <select id="turn"><option value="0">我方</option><option value="1">对方</option></select></label>
       <button id="btnQuery" class="primary">查询开局</button>
       <span id="queryMsg" class="hint"></span>
