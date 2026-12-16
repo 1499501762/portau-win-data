@@ -248,23 +248,71 @@ function decodeAct(tok) {
   if (k === 'r') return '整手重抽';
   return tok;
 }
+function parseTreeSteps(t, turn) {
+  const parts = t.split('|').filter(Boolean);
+  const out = { first: '', branches: [], next: '' };
+  let i = 0;
+  if (turn === 0) { out.first = parts[0] || ''; i = 1; }
+  for (; i < parts.length; i++) {
+    const p = parts[i];
+    if (p.indexOf('next>') === 0) { out.next = p.slice(5); continue; }
+    const ci = p.indexOf(':'); if (ci < 0) continue;
+    const prob = +p.slice(0, ci), rest = p.slice(ci + 1), gi = rest.indexOf('>');
+    const ai = gi < 0 ? rest : rest.slice(0, gi);
+    const reply = gi < 0 ? '' : rest.slice(gi + 1);
+    out.branches.push({ prob, ai, reply });
+  }
+  return out;
+}
+function hlActions(acts) {
+  document.querySelectorAll('.slot.hl,.cardsel.hl').forEach(e => e.classList.remove('hl'));
+  for (const a of acts) {
+    if (!a) continue;
+    const k = a[0], n = parseInt(a.slice(1), 10);
+    if (k === 'p' || k === 'w' || k === 's') {
+      const slot = document.querySelector('#boardView .slot:nth-child(' + n + ')');
+      if (slot) slot.classList.add('hl');
+    }
+    if (k === 'p' || k === 's' || k === 't') {
+      document.querySelectorAll('#myHandView .cardsel').forEach(sel => { if (+sel.value === n) sel.classList.add('hl'); });
+    }
+  }
+}
 function showGuidance(rec, oi, turn) {
   const el = $('guide'); if (!el) return;
   const st = (rec.s || '----')[oi * 2 + turn];
   const g = (rec.g && rec.g[oi * 2 + turn]) || '';
+  const t = (rec.t && rec.t[oi * 2 + turn]) || '';
   let h = '<h3>必胜指导</h3>';
   if (st !== 'W') {
     h += '<div class="hint">该局面：' + (st === 'U' ? '未定（预算内未判定）' : st === 'L' ? '无必胜' : '—') + '，没有必胜首手。</div>';
-    el.innerHTML = h; return;
+    el.innerHTML = h; hlActions([]); return;
   }
-  if (!g) { h += '<div class="hint">该局面判定为必胜，但首手指导尚未计算。</div>'; el.innerHTML = h; return; }
-  if (g.indexOf(':') < 0) {
-    h += '<div class="kv">' + (turn === 0 ? '我方首手（必胜）' : '对手首手（AI 策略）') + '</div><div class="gline"><b>' + decodeAct(g) + '</b></div>';
+  if (!t && !g) { h += '<div class="hint">该局面判定为必胜，但首手指导尚未计算。</div>'; el.innerHTML = h; hlActions([]); return; }
+  const acts = [];
+  if (t) {
+    const ts = parseTreeSteps(t, turn);
+    if (turn === 0) {
+      if (ts.first) { h += '<div class="gstep me">我方：' + decodeAct(ts.first) + '</div>'; acts.push(ts.first); }
+    } else {
+      h += '<div class="hint">对手先手（AI 策略，按概率分支）</div>';
+    }
+    for (const b of ts.branches) {
+      h += '<div class="gstep">对手 <b>' + Math.round(b.prob * 100) + '%</b>：' + decodeAct(b.ai) + (b.reply ? ' → <span class="me">我方回应：' + decodeAct(b.reply) + '</span>' : ' → 我方回应：（待定）') + '</div>';
+      if (!acts.length && b.reply) acts.push(b.reply);
+    }
+    if (ts.next) { h += '<div class="gstep me">接着我方：' + decodeAct(ts.next) + '</div>'; acts.push(ts.next); }
+    if (!acts.length && g) acts.push(g.split(';')[0].split(':').pop());
   } else {
-    const parts = g.split(';').map(x => { const i = x.indexOf(':'); return { prob: +x.slice(0, i), act: x.slice(i + 1) }; });
-    h += '<div class="kv">对手先手（AI 策略分支）</div><div class="gline">' + parts.map(p => Math.round(p.prob * 100) + '% ' + decodeAct(p.act)).join('　/　') + '</div>';
+    if (g.indexOf(':') < 0) { h += '<div class="gstep me">我方：' + decodeAct(g) + '</div>'; acts.push(g); }
+    else {
+      const parts = g.split(';').map(x => { const i = x.indexOf(':'); return { prob: +x.slice(0, i), act: x.slice(i + 1) }; });
+      h += '<div class="hint">对手先手（AI 策略分支）</div>';
+      h += '<div class="gstep">' + parts.map(p => Math.round(p.prob * 100) + '% ' + decodeAct(p.act)).join('　/　') + '</div>';
+    }
   }
   el.innerHTML = h;
+  hlActions(acts);
 }
 function renderGuide(entry) {
   const el = $('guide'); if (!el) return;
