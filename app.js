@@ -15,7 +15,7 @@ const suits = { me: [-1,-1,-1,-1], opp: [-1,-1,-1,-1] };
 let board = Array(13).fill(0);       // 0 空 / 1 有牌 / 2 鬼
 let boardSuit = Array(13).fill(0);
 let deck = null;
-let recNow = null, keyNow = null, suitSeq = null;
+let recNow = null, keyNow = null, suitSeq = null, demoData = null;
 
 function fnv(s) { let h = 2166136261 >>> 0; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } return h >>> 0; }
 function msg(t) { $('queryMsg').textContent = t || ''; }
@@ -220,6 +220,37 @@ function matchSuitSeq(rec) {
   }
   return null;
 }
+async function loadDemo() {
+  if (demoData) return demoData;
+  try { const r = await fetch('data/demo.json'); if (r.ok) demoData = await r.json(); } catch (e) {}
+  return demoData;
+}
+function actionText(a) {
+  if (!a) return '?';
+  switch (a.kind) {
+    case 'play': return '出 ' + rankName(a.rank) + ' → ' + a.slot + ' 位';
+    case 'wild': return '出 鬼 → ' + a.slot + ' 位';
+    case 'steal': return '抢鬼（' + rankName(a.rank) + '）';
+    case 'trade': return '弃一张、换一张（换牌）';
+    case 'end': return '过（结束回合）';
+    case 'redraw': return '整手重抽';
+    default: return a.kind || '?';
+  }
+}
+function renderGuide(entry) {
+  const el = $('guide'); if (!el) return;
+  if (!entry) { el.innerHTML = ''; return; }
+  let h = '<h3>必胜指导（演示）</h3><div class="hint">' + (entry.win ? '示例开局的一条必胜线路（我方按它走，对手按 AI 策略）· 数据版不含求解器，仅演示' : '该开局未证明必胜（' + (entry.unknown ? '未定' : '无必胜') + '）') + '</div>';
+  if (entry.win && entry.line) {
+    h += '<ol class="line">';
+    for (const it of entry.line) {
+      if (it.chance) h += '<li class="chance">对手随机：约 ' + Math.round((it.prob || 0) * 100) + '% 会 ' + actionText(it.action) + '</li>';
+      else h += '<li' + (it.side === 0 ? ' class="me"' : '') + '>' + (it.side === 0 ? '我方' : '对手') + '：' + actionText(it.action) + '</li>';
+    }
+    h += '</ol>';
+  }
+  el.innerHTML = h;
+}
 function renderResult() {
   if (!recNow) { $('result').innerHTML = ''; return; }
   const s = recNow.s || '----';
@@ -269,6 +300,10 @@ async function doQuery() {
     deck = rec.d.split('').map(ch => DEC.indexOf(ch));
     suitSeq = matchSuitSeq(rec);
     renderResult(); renderDeck();
+    const oi = a === pair[0] ? 0 : 1, turn = +$('turn').value | 0;
+    const dm = await loadDemo();
+    if (dm && dm.key === key && dm.demo && dm.demo[oi + '|' + turn]) renderGuide(dm.demo[oi + '|' + turn]);
+    else renderGuide(null);
     msg('查询完成');
   } catch (e) { msg('查询失败：' + (e && e.message || e) + '（若是 file:// 打开，请用静态服务器访问）'); }
 }

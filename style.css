@@ -113,3 +113,10 @@ table.stt tr.cur td { background: #22302a; }
 .starterlabel { position: relative; }
 .starterlabel .info { position: absolute; top: -7px; right: -13px; width: 16px; height: 16px; border-radius: 50%; background: #3a5142; border: 1px solid #527058; color: #d7e6da; font-size: 11px; font-style: normal; line-height: 14px; text-align: center; cursor: help; user-select: none; }
 .starterlabel .info:hover { background: #4c6a56; }
+
+/* ---- guide ---- */
+#guide h3 { margin: 12px 0 4px; font-size: 14px; color: #d7e6da; }
+#guide .line { margin: 4px 0 2px; padding-left: 20px; color: #cfe0d5; font-size: 13px; }
+#guide .line li { margin: 2px 0; }
+#guide .line li.me { color: var(--gold); }
+#guide .line li.chance { color: var(--amber); list-style: square; }
