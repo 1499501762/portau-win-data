@@ -237,6 +237,35 @@ function actionText(a) {
     default: return a.kind || '?';
   }
 }
+function decodeAct(tok) {
+  if (!tok) return '';
+  const k = tok[0], n = parseInt(tok.slice(1), 10);
+  if (k === 'p') return '出 ' + rankName(n) + ' → ' + n + ' 位';
+  if (k === 'w') return '出 鬼 → ' + n + ' 位';
+  if (k === 's') return '抢鬼（' + rankName(n) + '）';
+  if (k === 't') return '弃一张、换一张（换牌）';
+  if (k === 'e') return '过（结束回合）';
+  if (k === 'r') return '整手重抽';
+  return tok;
+}
+function showGuidance(rec, oi, turn) {
+  const el = $('guide'); if (!el) return;
+  const st = (rec.s || '----')[oi * 2 + turn];
+  const g = (rec.g && rec.g[oi * 2 + turn]) || '';
+  let h = '<h3>必胜指导</h3>';
+  if (st !== 'W') {
+    h += '<div class="hint">该局面：' + (st === 'U' ? '未定（预算内未判定）' : st === 'L' ? '无必胜' : '—') + '，没有必胜首手。</div>';
+    el.innerHTML = h; return;
+  }
+  if (!g) { h += '<div class="hint">该局面判定为必胜，但首手指导尚未计算。</div>'; el.innerHTML = h; return; }
+  if (g.indexOf(':') < 0) {
+    h += '<div class="kv">' + (turn === 0 ? '我方首手（必胜）' : '对手首手（AI 策略）') + '</div><div class="gline"><b>' + decodeAct(g) + '</b></div>';
+  } else {
+    const parts = g.split(';').map(x => { const i = x.indexOf(':'); return { prob: +x.slice(0, i), act: x.slice(i + 1) }; });
+    h += '<div class="kv">对手先手（AI 策略分支）</div><div class="gline">' + parts.map(p => Math.round(p.prob * 100) + '% ' + decodeAct(p.act)).join('　/　') + '</div>';
+  }
+  el.innerHTML = h;
+}
 function renderGuide(entry) {
   const el = $('guide'); if (!el) return;
   if (!entry) { el.innerHTML = ''; return; }
@@ -301,9 +330,7 @@ async function doQuery() {
     suitSeq = matchSuitSeq(rec);
     renderResult(); renderDeck();
     const oi = a === pair[0] ? 0 : 1, turn = +$('turn').value | 0;
-    const dm = await loadDemo();
-    if (dm && dm.key === key && dm.demo && dm.demo[oi + '|' + turn]) renderGuide(dm.demo[oi + '|' + turn]);
-    else renderGuide(null);
+    showGuidance(rec, oi, turn);
     msg('查询完成');
   } catch (e) { msg('查询失败：' + (e && e.message || e) + '（若是 file:// 打开，请用静态服务器访问）'); }
 }

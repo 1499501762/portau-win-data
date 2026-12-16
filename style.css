@@ -120,3 +120,5 @@ table.stt tr.cur td { background: #22302a; }
 #guide .line li { margin: 2px 0; }
 #guide .line li.me { color: var(--gold); }
 #guide .line li.chance { color: var(--amber); list-style: square; }
+
+.gline { margin: 2px 0 4px; font-size: 14px; color: var(--gold); }
