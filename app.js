@@ -241,6 +241,7 @@ function actionText(a) {
 }
 function decodeAct(tok) {
   if (!tok) return '';
+  tok = tok.toLowerCase();
   const k = tok[0], n = parseInt(tok.slice(1), 10);
   if (k === 'p') return '出 ' + rankName(n) + ' → ' + n + ' 位';
   if (k === 'w') return '出 鬼 → ' + n + ' 位';
@@ -250,27 +251,23 @@ function decodeAct(tok) {
   if (k === 'r') return '整手重抽';
   return tok;
 }
-function parseTreeSteps(t, turn) {
-  const parts = t.split('|').filter(Boolean);
-  const out = { first: '', branches: [], next: '' };
-  let i = 0;
-  if (turn === 0) { out.first = parts[0] || ''; i = 1; }
-  for (; i < parts.length; i++) {
-    const p = parts[i];
-    if (p.indexOf('next>') === 0) { out.next = p.slice(5); continue; }
-    const ci = p.indexOf(':'); if (ci < 0) continue;
-    const prob = +p.slice(0, ci), rest = p.slice(ci + 1), gi = rest.indexOf('>');
-    const ai = gi < 0 ? rest : rest.slice(0, gi);
-    const reply = gi < 0 ? '' : rest.slice(gi + 1);
-    out.branches.push({ prob, ai, reply });
+function parseGuideString(str) {
+  const parts = str.split('|');
+  const mainPart = parts[0] || '', altPart = parts[1] || '';
+  const steps = mainPart.split(',').filter(Boolean).map(tok => ({ side: /^[A-Z]/.test(tok) ? 0 : 1, act: tok.toLowerCase() }));
+  const alts = {};
+  if (altPart) for (const a of altPart.split(';')) {
+    const m = a.match(/^(\d+)~(\d+):([^>]*)>(.*)$/);
+    if (!m) continue;
+    (alts[+m[1]] = alts[+m[1]] || []).push({ prob: +m[2] / 100, act: m[3], reply: m[4] });
   }
-  return out;
+  return { steps: steps, alts: alts, idx: 0 };
 }
 function hlActions(acts) {
   document.querySelectorAll('.slot.hl,.cardsel.hl').forEach(e => e.classList.remove('hl'));
   for (const a of acts) {
     if (!a) continue;
-    const k = a[0], n = parseInt(a.slice(1), 10);
+    const k = a[0].toLowerCase(), n = parseInt(a.slice(1), 10);
     if (k === 'p' || k === 'w' || k === 's') {
       const slot = document.querySelector('#boardView .slot:nth-child(' + n + ')');
       if (slot) slot.classList.add('hl');
@@ -280,60 +277,70 @@ function hlActions(acts) {
     }
   }
 }
-function setGuideStep(i) {
-  if (!guideSteps.length) return;
-  guideIdx = Math.max(0, Math.min(guideSteps.length - 1, i));
-  const st = guideSteps[guideIdx];
-  hlActions([st.act]);
+let walk = null;
+function guideSnap() { return { me: hands.me.slice(), opp: hands.opp.slice(), board: board.slice(), consumed: +$('consumed').value || 0 }; }
+function guideRestore(s) { hands.me = s.me.slice(); hands.opp = s.opp.slice(); board = s.board.slice(); $('consumed').value = String(s.consumed); setHand('me', hands.me); setHand('opp', hands.opp); renderBoard(); renderDeck(); }
+function removeOne(arr, v) { const i = arr.indexOf(v); if (i >= 0) arr.splice(i, 1); }
+function applyGuideAction(tok, side) {
+  const code = tok.toLowerCase(); const k = code[0], n = parseInt(code.slice(1), 10) || 0;
+  const hand = side === 0 ? hands.me : hands.opp;
+  const d = deck || []; let cons = +$('consumed').value || 0;
+  const draw = () => { if (cons < d.length) { hand.push(d[cons]); cons++; } };
+  if (k === 'p') { removeOne(hand, n); board[n - 1] = 1; draw(); }
+  else if (k === 'w') { removeOne(hand, 0); board[n - 1] = 2; draw(); }
+  else if (k === 's') { removeOne(hand, n); hand.push(0); board[n - 1] = 1; }
+  else if (k === 't') { removeOne(hand, n); draw(); }
+  else if (k === 'r') { hand.length = 0; for (let i = 0; i < 4; i++) draw(); }
+  while (hand.length < 4) hand.push(-1);
+  while (hand.length > 4) hand.pop();
+  $('consumed').value = String(cons);
+  setHand('me', hands.me); setHand('opp', hands.opp); renderBoard(); renderDeck();
+}
+function renderWalk() {
+  const el = $('guide'); if (!el) return;
+  const w = walk; if (!w) { el.innerHTML = ''; return; }
+  let h = '<h3>必胜指导（完整线路）</h3>';
+  h += '<div class="hint">按顺序「照做」会更新上方牌桌和手牌（演示）。带分支的步骤是 AI 的随机点。</div><ol class="wlist">';
+  w.steps.forEach((st, i) => {
+    const who = st.side === 0 ? '我方' : '对手';
+    h += '<li class="wstep' + (i === w.idx ? ' active' : '') + (st.side === 0 ? ' me' : '') + '">' + who + '：' + decodeAct(st.act);
+    const al = w.alts[i];
+    if (al) for (const a of al) {
+      h += '<div class="altline">随机分支：' + Math.round(a.prob * 100) + '% ' + decodeAct(a.act) + (a.reply ? ' → 接着 ' + (/^[A-Z]/.test(a.reply) ? '我方 ' : '对手 ') + decodeAct(a.reply) : '') + '</div>';
+    }
+    h += '</li>';
+  });
+  h += '</ol>';
+  h += '<div class="row" id="walkNav"><button id="btnApply">照做</button><button id="btnReset">重置</button><span class="hint" id="walkInfo"></span></div>';
+  el.innerHTML = h;
+  const cur = w.steps[w.idx];
   const b = $('guideBanner');
-  if (b) { b.hidden = false; b.innerHTML = '<b>' + st.text + '</b><span class="gcount">' + (guideIdx + 1) + '/' + guideSteps.length + '</span>'; }
-  document.querySelectorAll('#guide .gstep').forEach((el, k) => el.classList.toggle('active', k === guideIdx));
-  const info = $('guideStepInfo');
-  if (info) info.textContent = '第 ' + (guideIdx + 1) + ' / ' + guideSteps.length + ' 步';
+  if (b && cur) { b.hidden = false; b.innerHTML = '<b>' + (cur.side === 0 ? '我方' : '对手') + '：' + decodeAct(cur.act) + '</b><span class="gcount">' + (w.idx + 1) + '/' + w.steps.length + '</span>'; }
+  if (cur) hlActions([cur.act]);
+  $('btnApply').onclick = () => { if (!walk) return; const st = walk.steps[walk.idx]; applyGuideAction(st.act, st.side); if (walk.idx < walk.steps.length - 1) walk.idx++; renderWalk(); };
+  $('btnReset').onclick = () => { if (walk && walk.snap) { guideRestore(walk.snap); walk.idx = 0; renderWalk(); } };
+  const inf = $('walkInfo'); if (inf) inf.textContent = (w.idx + 1) + ' / ' + w.steps.length + (w.idx === w.steps.length - 1 ? '（最后一步）' : '');
 }
 function showGuidance(rec, oi, turn) {
+  walk = null;
   const el = $('guide'); if (!el) return;
+  const gb = $('guideBanner'); if (gb) { gb.hidden = true; gb.innerHTML = ''; }
   const st = (rec.s || '----')[oi * 2 + turn];
   const g = (rec.g && rec.g[oi * 2 + turn]) || '';
-  const t = (rec.t && rec.t[oi * 2 + turn]) || '';
-  guideSteps = []; guideIdx = -1;
-  const gb = $('guideBanner');
-  if (gb) { gb.hidden = true; gb.innerHTML = ''; }
+  const str = (rec.t && rec.t[oi * 2 + turn]) || '';
   let h = '<h3>必胜指导</h3>';
   if (st !== 'W') {
-    h += '<div class="hint">该局面：' + (st === 'U' ? '未定（预算内未判定）' : st === 'L' ? '无必胜' : '—') + '，没有必胜首手。</div>';
+    h += '<div class="hint">该局面：' + (st === 'U' ? '未定（预算内未判定）' : st === 'L' ? '无必胜' : '—') + '，没有必胜指导。</div>';
     el.innerHTML = h; hlActions([]); return;
   }
-  if (!t && !g) { h += '<div class="hint">该局面判定为必胜，但首手指导尚未计算。</div>'; el.innerHTML = h; hlActions([]); return; }
-  const acts = [];
-  const pushStep = (who, act, text) => { if (act) guideSteps.push({ who: who, act: act, text: text }); };
-  if (t) {
-    const ts = parseTreeSteps(t, turn);
-    if (turn === 0) {
-      if (ts.first) { const tx = '我方：' + decodeAct(ts.first); h += '<div class="gstep me">' + tx + '</div>'; acts.push(ts.first); pushStep(0, ts.first, tx); }
-    } else {
-      h += '<div class="hint">对手先手（AI 策略，按概率分支）</div>';
-    }
-    for (const b of ts.branches) {
-      const tx1 = '对手 ' + Math.round(b.prob * 100) + '%：' + decodeAct(b.ai);
-      h += '<div class="gstep">对手 <b>' + Math.round(b.prob * 100) + '%</b>：' + decodeAct(b.ai) + (b.reply ? ' → <span class="me">我方回应：' + decodeAct(b.reply) + '</span>' : ' → 我方回应：（待定）') + '</div>';
-      pushStep(1, b.ai, tx1);
-      if (b.reply) pushStep(0, b.reply, '我方回应：' + decodeAct(b.reply));
-      if (!acts.length && b.reply) acts.push(b.reply);
-    }
-    if (ts.next) { h += '<div class="gstep me">接着我方：' + decodeAct(ts.next) + '</div>'; acts.push(ts.next); pushStep(0, ts.next, '接着我方：' + decodeAct(ts.next)); }
-    if (!acts.length && g) acts.push(g.split(';')[0].split(':').pop());
-  } else {
-    if (g.indexOf(':') < 0) { h += '<div class="gstep me">我方：' + decodeAct(g) + '</div>'; acts.push(g); pushStep(0, g, '我方：' + decodeAct(g)); }
-    else {
-      const parts = g.split(';').map(x => { const i = x.indexOf(':'); return { prob: +x.slice(0, i), act: x.slice(i + 1) }; });
-      h += '<div class="hint">对手先手（AI 策略分支）</div>';
-      h += '<div class="gstep">' + parts.map(p => Math.round(p.prob * 100) + '% ' + decodeAct(p.act)).join('　/　') + '</div>';
-    }
+  if (!str) {
+    h += '<div class="hint">该局面判定为必胜，但指导尚未计算' + (g ? '（仅有首手：' + decodeAct(g.split(';')[0].split(':').pop()) + '）' : '') + '。</div>';
+    el.innerHTML = h; hlActions([]); return;
   }
-  if (guideSteps.length) { h += '<div class="row" id="guideNav"><button id="gPrev">◀</button><span id="guideStepInfo" class="hint"></span><button id="gNext">▶</button></div>'; }
-  el.innerHTML = h;
-  if (guideSteps.length) { $('gPrev').onclick = () => setGuideStep(guideIdx - 1); $('gNext').onclick = () => setGuideStep(guideIdx + 1); setGuideStep(0); } else { hlActions(acts); }
+  const parsed = parseGuideString(str);
+  parsed.snap = guideSnap();
+  walk = parsed;
+  renderWalk();
 }
 function renderGuide(entry) {
   const el = $('guide'); if (!el) return;
