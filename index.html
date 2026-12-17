@@ -35,6 +35,17 @@
       <span>对方 <input type="number" id="scoreOpp" class="num" placeholder="分"></span>
       <label>行动方 <select id="actor"><option value="me">我方</option><option value="opp">对方</option></select></label>
     </div>
+    <div class="row" id="tableNav" hidden>
+      <button id="btnApply">下一步</button>
+      <button id="btnPrev">上一步</button>
+      <button id="btnReset">重置</button>
+      <span id="walkInfo" class="hint"></span>
+    </div>
+  </section>
+
+  <section class="panel" id="branchPanel" hidden>
+    <h3>随机分支 — 实际发生了哪一支？</h3>
+    <div id="branchView"></div>
   </section>
 
   <section class="panel">
