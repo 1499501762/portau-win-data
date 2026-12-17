@@ -278,13 +278,23 @@ function hlActions(acts) {
   }
 }
 let walk = null;
-function guideSnap() { return { me: hands.me.slice(), opp: hands.opp.slice(), board: board.slice(), consumed: +$('consumed').value || 0 }; }
-function guideRestore(s) { hands.me = s.me.slice(); hands.opp = s.opp.slice(); board = s.board.slice(); $('consumed').value = String(s.consumed); setHand('me', hands.me); setHand('opp', hands.opp); renderBoard(); renderDeck(); }
+function guideSnap() { return { me: hands.me.slice(), opp: hands.opp.slice(), board: board.slice(), consumed: +$('consumed').value || 0, scoreMe: $('scoreMe').value, scoreOpp: $('scoreOpp').value }; }
+function guideRestore(s) { hands.me = s.me.slice(); hands.opp = s.opp.slice(); board = s.board.slice(); $('consumed').value = String(s.consumed); if (s.scoreMe !== undefined) $('scoreMe').value = s.scoreMe; if (s.scoreOpp !== undefined) $('scoreOpp').value = s.scoreOpp; setHand('me', hands.me); setHand('opp', hands.opp); renderBoard(); renderDeck(); }
 function removeOne(arr, v) { const i = arr.indexOf(v); if (i >= 0) arr.splice(i, 1); }
+function guidePoints(mask, r) {
+  let l = r - 1; while (l > 0 && !(mask & (1 << (l - 1)))) l--;
+  let h = r + 1; while (h < 14 && !(mask & (1 << (h - 1)))) h++;
+  if (l === 0 || h === 14) return 2;
+  return (r - l === h - r) ? 7 : 4;
+}
 function applyGuideAction(tok, side) {
   const code = tok.toLowerCase(); const k = code[0], n = parseInt(code.slice(1), 10) || 0;
   const hand = side === 0 ? hands.me : hands.opp;
   const d = deck || []; let cons = +$('consumed').value || 0;
+  let mask = 0; for (let i = 0; i < 13; i++) if (board[i]) mask |= (1 << i);
+  let delta = 0;
+  if (k === 'p' || k === 'w') delta = guidePoints(mask, n);
+  else if (k === 't') delta = -1;
   const draw = () => { if (cons < d.length) { hand.push(d[cons]); cons++; } };
   if (k === 'p') { removeOne(hand, n); board[n - 1] = 1; draw(); }
   else if (k === 'w') { removeOne(hand, 0); board[n - 1] = 2; draw(); }
@@ -294,7 +304,10 @@ function applyGuideAction(tok, side) {
   while (hand.length < 4) hand.push(-1);
   while (hand.length > 4) hand.pop();
   $('consumed').value = String(cons);
+  const inp = side === 0 ? $('scoreMe') : $('scoreOpp');
+  inp.value = String((parseInt(inp.value, 10) || 0) + delta);
   setHand('me', hands.me); setHand('opp', hands.opp); renderBoard(); renderDeck();
+  return delta;
 }
 function hideWalkNav() {
   const nav = $('tableNav'), bp = $('branchPanel');
@@ -304,7 +317,7 @@ function hideWalkNav() {
 function walkNext() {
   if (!walk) return;
   const st = walk.steps[walk.idx];
-  applyGuideAction(st.act, st.side);
+  walk.note = applyGuideAction(st.act, st.side);
   if (walk.idx < walk.steps.length - 1) { walk.idx++; walk.snaps = walk.snaps || []; walk.snaps[walk.idx] = guideSnap(); }
   renderWalk();
 }
@@ -324,7 +337,7 @@ function chooseAlt(i, b) {
   const w = walk; if (!w || i !== w.idx) return;
   if (b < 0) { walkNext(); return; }
   const alt = w.alts[i] && w.alts[i][b]; if (!alt) return;
-  applyGuideAction(alt.act, 1);
+  w.note = applyGuideAction(alt.act, 1);
   const cont = (alt.cont || []).map(t => ({ side: t.side, act: t.act }));
   w.steps = w.steps.slice(0, w.idx).concat([{ side: 1, act: alt.act.toLowerCase() }], cont);
   for (const k of Object.keys(w.alts)) if (+k > w.idx) delete w.alts[k];
@@ -358,7 +371,7 @@ function renderWalk() {
   if (cur) hlActions([cur.act]);
   const nav = $('tableNav'); if (nav) nav.hidden = false;
   const pv = $('btnPrev'); if (pv) pv.disabled = w.idx <= 0;
-  const inf = $('walkInfo'); if (inf) inf.textContent = '第 ' + (w.idx + 1) + ' / ' + w.steps.length + ' 步';
+  const inf = $('walkInfo'); if (inf) inf.textContent = '第 ' + (w.idx + 1) + ' / ' + w.steps.length + ' 步' + (typeof w.note === 'number' && w.note ? '（' + (w.note > 0 ? '+' : '') + w.note + ' 分）' : '');
   const bp = $('branchPanel'), bv = $('branchView');
   const al = w.alts[w.idx];
   if (bp && bv) {
