@@ -16,6 +16,7 @@ let board = Array(13).fill(0);       // 0 空 / 1 有牌 / 2 鬼
 let boardSuit = Array(13).fill(0);
 let deck = null;
 let recNow = null, keyNow = null, suitSeq = null, demoData = null;
+let guideSteps = [], guideIdx = -1;
 
 function fnv(s) { let h = 2166136261 >>> 0; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } return h >>> 0; }
 function msg(t) { $('queryMsg').textContent = t || ''; }
@@ -166,6 +167,7 @@ function recognizeShot() {
     if (filled.length === 1 && board[filled[0] - 1] === 1) {
       $('starter').value = String(filled[0]);
       shotMsg('已识别开局（桌面 1 张起始牌）');
+      if (!hands.me.some(v => v < 0) && !hands.opp.some(v => v < 0)) doQuery();
     } else {
       $('starter').value = '-1';
       shotMsg('提示：桌面有 ' + filled.length + ' 张牌，不是开局画面——手牌/桌面已填入，可手改；起始牌请手选');
@@ -278,11 +280,25 @@ function hlActions(acts) {
     }
   }
 }
+function setGuideStep(i) {
+  if (!guideSteps.length) return;
+  guideIdx = Math.max(0, Math.min(guideSteps.length - 1, i));
+  const st = guideSteps[guideIdx];
+  hlActions([st.act]);
+  const b = $('guideBanner');
+  if (b) { b.hidden = false; b.innerHTML = '<b>' + st.text + '</b><span class="gcount">' + (guideIdx + 1) + '/' + guideSteps.length + '</span>'; }
+  document.querySelectorAll('#guide .gstep').forEach((el, k) => el.classList.toggle('active', k === guideIdx));
+  const info = $('guideStepInfo');
+  if (info) info.textContent = '第 ' + (guideIdx + 1) + ' / ' + guideSteps.length + ' 步';
+}
 function showGuidance(rec, oi, turn) {
   const el = $('guide'); if (!el) return;
   const st = (rec.s || '----')[oi * 2 + turn];
   const g = (rec.g && rec.g[oi * 2 + turn]) || '';
   const t = (rec.t && rec.t[oi * 2 + turn]) || '';
+  guideSteps = []; guideIdx = -1;
+  const gb = $('guideBanner');
+  if (gb) { gb.hidden = true; gb.innerHTML = ''; }
   let h = '<h3>必胜指导</h3>';
   if (st !== 'W') {
     h += '<div class="hint">该局面：' + (st === 'U' ? '未定（预算内未判定）' : st === 'L' ? '无必胜' : '—') + '，没有必胜首手。</div>';
@@ -290,29 +306,34 @@ function showGuidance(rec, oi, turn) {
   }
   if (!t && !g) { h += '<div class="hint">该局面判定为必胜，但首手指导尚未计算。</div>'; el.innerHTML = h; hlActions([]); return; }
   const acts = [];
+  const pushStep = (who, act, text) => { if (act) guideSteps.push({ who: who, act: act, text: text }); };
   if (t) {
     const ts = parseTreeSteps(t, turn);
     if (turn === 0) {
-      if (ts.first) { h += '<div class="gstep me">我方：' + decodeAct(ts.first) + '</div>'; acts.push(ts.first); }
+      if (ts.first) { const tx = '我方：' + decodeAct(ts.first); h += '<div class="gstep me">' + tx + '</div>'; acts.push(ts.first); pushStep(0, ts.first, tx); }
     } else {
       h += '<div class="hint">对手先手（AI 策略，按概率分支）</div>';
     }
     for (const b of ts.branches) {
+      const tx1 = '对手 ' + Math.round(b.prob * 100) + '%：' + decodeAct(b.ai);
       h += '<div class="gstep">对手 <b>' + Math.round(b.prob * 100) + '%</b>：' + decodeAct(b.ai) + (b.reply ? ' → <span class="me">我方回应：' + decodeAct(b.reply) + '</span>' : ' → 我方回应：（待定）') + '</div>';
+      pushStep(1, b.ai, tx1);
+      if (b.reply) pushStep(0, b.reply, '我方回应：' + decodeAct(b.reply));
       if (!acts.length && b.reply) acts.push(b.reply);
     }
-    if (ts.next) { h += '<div class="gstep me">接着我方：' + decodeAct(ts.next) + '</div>'; acts.push(ts.next); }
+    if (ts.next) { h += '<div class="gstep me">接着我方：' + decodeAct(ts.next) + '</div>'; acts.push(ts.next); pushStep(0, ts.next, '接着我方：' + decodeAct(ts.next)); }
     if (!acts.length && g) acts.push(g.split(';')[0].split(':').pop());
   } else {
-    if (g.indexOf(':') < 0) { h += '<div class="gstep me">我方：' + decodeAct(g) + '</div>'; acts.push(g); }
+    if (g.indexOf(':') < 0) { h += '<div class="gstep me">我方：' + decodeAct(g) + '</div>'; acts.push(g); pushStep(0, g, '我方：' + decodeAct(g)); }
     else {
       const parts = g.split(';').map(x => { const i = x.indexOf(':'); return { prob: +x.slice(0, i), act: x.slice(i + 1) }; });
       h += '<div class="hint">对手先手（AI 策略分支）</div>';
       h += '<div class="gstep">' + parts.map(p => Math.round(p.prob * 100) + '% ' + decodeAct(p.act)).join('　/　') + '</div>';
     }
   }
+  if (guideSteps.length) { h += '<div class="row" id="guideNav"><button id="gPrev">◀</button><span id="guideStepInfo" class="hint"></span><button id="gNext">▶</button></div>'; }
   el.innerHTML = h;
-  hlActions(acts);
+  if (guideSteps.length) { $('gPrev').onclick = () => setGuideStep(guideIdx - 1); $('gNext').onclick = () => setGuideStep(guideIdx + 1); setGuideStep(0); } else { hlActions(acts); }
 }
 function renderGuide(entry) {
   const el = $('guide'); if (!el) return;
@@ -372,7 +393,7 @@ async function doQuery() {
   msg('查询中…');
   try {
     const rec = await lookupClass(key);
-    if (!rec) { msg('没有找到这个开局：手牌点数可能识别错了，请更正后再查'); recNow = null; deck = null; renderResult(); renderDeck(); return; }
+    if (!rec) { msg('没有找到这个开局：手牌点数可能识别错了，请更正后再查'); recNow = null; deck = null; guideSteps = []; guideIdx = -1; const gbx = $('guideBanner'); if (gbx) { gbx.hidden = true; gbx.innerHTML = ''; } const gg = $('guide'); if (gg) gg.innerHTML = ''; hlActions([]); renderResult(); renderDeck(); return; }
     recNow = rec; keyNow = key;
     deck = rec.d.split('').map(ch => DEC.indexOf(ch));
     suitSeq = matchSuitSeq(rec);
@@ -411,6 +432,18 @@ function renderProgress(p) {
 async function loadProgress() {
   try { const r = await fetch('data/progress.json', { cache: 'no-store' }); if (r.ok) renderProgress(await r.json()); } catch (e) {}
 }
+function scheduleQuery() {
+  clearTimeout(window.__qTimer);
+  window.__qTimer = setTimeout(() => {
+    const starter = +$('starter').value;
+    if (starter >= 1 && !hands.me.some(v => v < 0) && !hands.opp.some(v => v < 0)) doQuery();
+  }, 300);
+}
+document.addEventListener('change', e => {
+  const t = e.target;
+  if (!t || t.tagName !== 'SELECT') return;
+  if (t.id === 'starter' || t.id === 'turn' || t.classList.contains('cardsel')) scheduleQuery();
+});
 /* ------------- events ------------- */
 buildEditor();
 initSuitPicker();
