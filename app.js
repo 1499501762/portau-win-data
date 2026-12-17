@@ -453,9 +453,9 @@ function renderGuide(entry) {
 function renderResult() {
   if (!recNow) { $('result').innerHTML = ''; return; }
   const s = recNow.s || '----';
-  const a = hands.me.slice().sort((x, y) => x - y).join(',');
-  const b = hands.opp.slice().sort((x, y) => x - y).join(',');
-  const pair = [a, b].sort(); const oi = a === pair[0] ? 0 : 1;
+  const a = hands.me.join(',');
+  const b = hands.opp.join(',');
+  const oi = a <= b ? 0 : 1;
   const mine = oi === 0 ? a : b, other = oi === 0 ? b : a;
   const lbl = str => str.split(',').map(x => rankName(+x)).join(' ');
   let h = '<div class="kv"><span>开局键</span><code>' + keyNow + '</code><span>种子数</span><code>' + (recNow.c || '?') + '</code></div>';
@@ -488,19 +488,24 @@ async function doQuery() {
   if (!(starter >= 1)) { msg('请先选择起始牌（或点识别开局截图）'); return; }
   if (!board.some(v => v)) { board[starter - 1] = 1; renderBoard(); }
   if (hands.me.some(v => v < 0) || hands.opp.some(v => v < 0)) { msg('请先把 8 张手牌填全（可截图识别后手改）'); return; }
-  const a = hands.me.slice().sort((x, y) => x - y).join(',');
-  const b = hands.opp.slice().sort((x, y) => x - y).join(',');
-  const pair = [a, b].sort();
-  const key = starter + '|' + pair[0] + '|' + pair[1];
+  if (hands.me.some((r, i) => r > 0 && suits.me[i] < 1) || hands.opp.some((r, i) => r > 0 && suits.opp[i] < 1)) { msg('请把 8 张手牌的花色填全（点卡片右下角圆钮选择）'); return; }
+  const stSuit = boardSuit[starter - 1] || 0;
+  if (!stSuit) { msg('请给起始牌选花色（点牌位上的 ✦ 选择花色）'); return; }
+  const meStr = hands.me.join(','), oppStr = hands.opp.join(',');
+  const sw = meStr <= oppStr;
+  const A = sw ? hands.me : hands.opp, B = sw ? hands.opp : hands.me;
+  const SA = sw ? suits.me : suits.opp, SB = sw ? suits.opp : suits.me;
+  const suitDigits = (hand, su) => hand.map((r, i) => r === 0 ? '0' : String(su[i])).join('');
+  const key = starter + '|' + A.join(',') + '|' + B.join(',') + '|' + stSuit + '|' + suitDigits(A, SA) + '|' + suitDigits(B, SB);
   msg('查询中…');
   try {
     const rec = await lookupClass(key);
     if (!rec) { msg('没有找到这个开局：手牌点数可能识别错了，请更正后再查'); recNow = null; deck = null; guideSteps = []; guideIdx = -1; const gbx = $('guideBanner'); if (gbx) { gbx.hidden = true; gbx.innerHTML = ''; } const gg = $('guide'); if (gg) gg.innerHTML = ''; hlActions([]); renderResult(); renderDeck(); return; }
     recNow = rec; keyNow = key;
     deck = rec.d.split('').map(ch => DEC.indexOf(ch));
-    suitSeq = matchSuitSeq(rec);
+    suitSeq = null;
     renderResult(); renderDeck();
-    const oi = a === pair[0] ? 0 : 1, turn = +$('turn').value | 0;
+    const oi = sw ? 0 : 1, turn = +$('turn').value | 0;
     showGuidance(rec, oi, turn);
     msg('查询完成');
   } catch (e) { msg('查询失败：' + (e && e.message || e) + '（若是 file:// 打开，请用静态服务器访问）'); }
@@ -559,9 +564,13 @@ $('shotFile').onchange = e => { const f = e.target.files && e.target.files[0]; i
 $('btnRecognize').onclick = recognizeShot;
 $('btnQuery').onclick = doQuery;
 $('btnExample').onclick = () => {
-  $('starter').value = '1';
-  setHand('me', [2,3,6,12], [-1,-1,-1,-1]); setHand('opp', [1,4,5,11], [-1,-1,-1,-1]);
-  $('turn').value = '1';
+  const st=7;
+  $('starter').value = String(st);
+  board = Array(13).fill(0); boardSuit = Array(13).fill(0);
+  board[st - 1] = 1; boardSuit[st - 1] = 3; renderBoard();
+  setHand('me', [0,6,13,7], [-1,2,1,1]);
+  setHand('opp', [11,9,13,8], [4,3,2,2]);
+  $('turn').value = '0';
   $('consumed').value = '0';
   doQuery();
 };
