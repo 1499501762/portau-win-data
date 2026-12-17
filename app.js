@@ -259,7 +259,7 @@ function parseGuideString(str) {
   if (altPart) for (const a of altPart.split(';')) {
     const m = a.match(/^(\d+)~(\d+):([^>]*)>(.*)$/);
     if (!m) continue;
-    (alts[+m[1]] = alts[+m[1]] || []).push({ prob: +m[2] / 100, act: m[3], reply: m[4] });
+    (alts[+m[1]] = alts[+m[1]] || []).push({ prob: +m[2] / 100, act: m[3], cont: (m[4] ? m[4].split(',') : []).filter(Boolean).map(t => ({ side: /^[A-Z]/.test(t) ? 0 : 1, act: t.toLowerCase() })) });
   }
   return { steps: steps, alts: alts, idx: 0 };
 }
@@ -296,22 +296,55 @@ function applyGuideAction(tok, side) {
   $('consumed').value = String(cons);
   setHand('me', hands.me); setHand('opp', hands.opp); renderBoard(); renderDeck();
 }
+function chooseAlt(i, b) {
+  const w = walk; if (!w) return;
+  const st = w.steps[w.idx];
+  if (i !== w.idx) return;
+  if (b < 0) { // mainline branch
+    applyGuideAction(st.act, st.side);
+    if (w.idx < w.steps.length - 1) w.idx++;
+    renderWalk(); return;
+  }
+  const alt = w.alts[i] && w.alts[i][b]; if (!alt) return;
+  applyGuideAction(alt.act, 1);
+  const cont = (alt.cont || []).map(t => ({ side: t.side, act: t.act }));
+  w.steps = w.steps.slice(0, w.idx).concat([{ side: 1, act: alt.act.toLowerCase() }], cont);
+  for (const k of Object.keys(w.alts)) if (+k > w.idx) delete w.alts[k];
+  w.idx = w.idx + 1;
+  if (w.idx >= w.steps.length) w.idx = w.steps.length - 1;
+  renderWalk();
+}
 function renderWalk() {
   const el = $('guide'); if (!el) return;
   const w = walk; if (!w) { el.innerHTML = ''; return; }
   let h = '<h3>必胜指导（完整线路）</h3>';
-  h += '<div class="hint">按顺序「照做」会更新上方牌桌和手牌（演示）。带分支的步骤是 AI 的随机点。</div><ol class="wlist">';
+  h += '<div class="hint">按「下一步」照做会更新上方牌桌和手牌（演示）。遇到随机分支请点选实际发生的那一支。</div><ol class="wlist">';
   w.steps.forEach((st, i) => {
     const who = st.side === 0 ? '我方' : '对手';
     h += '<li class="wstep' + (i === w.idx ? ' active' : '') + (st.side === 0 ? ' me' : '') + '">' + who + '：' + decodeAct(st.act);
     const al = w.alts[i];
-    if (al) for (const a of al) {
-      h += '<div class="altline">随机分支：' + Math.round(a.prob * 100) + '% ' + decodeAct(a.act) + (a.reply ? ' → 接着 ' + (/^[A-Z]/.test(a.reply) ? '我方 ' : '对手 ') + decodeAct(a.reply) : '') + '</div>';
+    if (al && al.length) {
+      const sum = al.reduce((a, b) => a + b.prob, 0);
+      const mainP = Math.max(0, 1 - sum);
+      h += '<div class="altline">随机分支：';
+      if (i === w.idx) {
+        h += '<button class="altbtn" data-b="-1">留下这支：' + decodeAct(st.act) + '（' + Math.round(mainP * 100) + '%）</button>';
+        al.forEach((a, bi) => {
+          const contTxt = (a.cont || []).length ? ' → 接着 ' + a.cont.slice(0, 4).map(x => (x.side === 0 ? '我方 ' : '对手 ') + decodeAct(x.act)).join(' → ') : '（到终局）';
+          h += '<button class="altbtn" data-b="' + bi + '">实际是：' + decodeAct(a.act) + '（' + Math.round(a.prob * 100) + '%）' + contTxt + '</button>';
+        });
+      } else {
+        al.forEach((a) => {
+          const contTxt = (a.cont || []).length ? ' → 接着 ' + a.cont.slice(0, 4).map(x => (x.side === 0 ? '我方 ' : '对手 ') + decodeAct(x.act)).join(' → ') : '（到终局）';
+          h += '<span class="altnote">若 ' + Math.round(a.prob * 100) + '% ' + decodeAct(a.act) + contTxt + '</span>';
+        });
+      }
+      h += '</div>';
     }
     h += '</li>';
   });
   h += '</ol>';
-  h += '<div class="row" id="walkNav"><button id="btnApply">照做</button><button id="btnReset">重置</button><span class="hint" id="walkInfo"></span></div>';
+  h += '<div class="row" id="walkNav"><button id="btnApply">下一步</button><button id="btnReset">重置</button><span class="hint" id="walkInfo"></span></div>';
   el.innerHTML = h;
   const cur = w.steps[w.idx];
   const b = $('guideBanner');
@@ -319,6 +352,7 @@ function renderWalk() {
   if (cur) hlActions([cur.act]);
   $('btnApply').onclick = () => { if (!walk) return; const st = walk.steps[walk.idx]; applyGuideAction(st.act, st.side); if (walk.idx < walk.steps.length - 1) walk.idx++; renderWalk(); };
   $('btnReset').onclick = () => { if (walk && walk.snap) { guideRestore(walk.snap); walk.idx = 0; renderWalk(); } };
+  el.querySelectorAll('.altbtn').forEach(bt => { bt.onclick = () => chooseAlt(w.idx, +bt.dataset.b); });
   const inf = $('walkInfo'); if (inf) inf.textContent = (w.idx + 1) + ' / ' + w.steps.length + (w.idx === w.steps.length - 1 ? '（最后一步）' : '');
 }
 function showGuidance(rec, oi, turn) {
