@@ -154,3 +154,8 @@ table.stt tr.cur td { background: #22302a; }
 #tableNav { gap: 8px; margin-top: 8px; }
 #branchPanel h3 { margin: 0 0 6px; font-size: 14px; color: var(--gold); }
 .branchpanel { }
+
+.slotSuit { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 6px; cursor: pointer; }
+.slotSuit:hover { background: rgba(230,192,123,.18); }
+.slotSuit.empty { color: #8fa898; font-size: 14px; }
+.slotSuit .suitimg { width: 22px; height: 22px; }

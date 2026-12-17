@@ -67,7 +67,10 @@ function initSuitPicker() {
     b.title = s < 1 ? '未知' : (SUITNAMES[s] || '');
     b.onclick = ev => {
       ev.stopPropagation();
-      if (pickerCtx) { suits[pickerCtx.seat][pickerCtx.i] = s; drawSuit(pickerCtx.seat, pickerCtx.i); }
+      if (pickerCtx) {
+        if (pickerCtx.kind === 'board') { boardSuit[pickerCtx.i] = s >= 1 ? s : 0; renderBoard(); }
+        else { suits[pickerCtx.seat][pickerCtx.i] = s; drawSuit(pickerCtx.seat, pickerCtx.i); }
+      }
       p.hidden = true;
     };
     return b;
@@ -83,18 +86,30 @@ function initSuitPicker() {
   });
   document.addEventListener('keydown', e => { if (e.key === 'Escape') p.hidden = true; });
 }
-function openSuitPicker(btn, seat, i) {
+function showPickerAt(btn) {
   if (!pickerEl) return;
-  pickerCtx = { seat, i };
-  const cur = suits[seat][i];
-  [...pickerEl.children].forEach(b => b.classList.toggle('sel', +b.dataset.s === cur));
-  pickerEl.hidden = false;
   const r = btn.getBoundingClientRect();
   const w = pickerEl.offsetWidth || 200;
   let left = r.left + window.scrollX;
   if (left + w > document.documentElement.clientWidth) left = document.documentElement.clientWidth - w - 6;
   pickerEl.style.left = Math.max(4, left) + 'px';
   pickerEl.style.top = (r.bottom + window.scrollY + 4) + 'px';
+}
+function openBoardSuitPicker(btn, i) {
+  if (!pickerEl) return;
+  pickerCtx = { kind: 'board', i };
+  const cur = boardSuit[i] >= 1 ? boardSuit[i] : -1;
+  [...pickerEl.children].forEach(b => b.classList.toggle('sel', +b.dataset.s === cur));
+  pickerEl.hidden = false;
+  showPickerAt(btn);
+}
+function openSuitPicker(btn, seat, i) {
+  if (!pickerEl) return;
+  pickerCtx = { seat, i };
+  const cur = suits[seat][i];
+  [...pickerEl.children].forEach(b => b.classList.toggle('sel', +b.dataset.s === cur));
+  pickerEl.hidden = false;
+  showPickerAt(btn);
 }
 function drawSuit(seat, i) {
   const cont = $(seat === 'me' ? 'myHandView' : 'oppHandView');
@@ -108,9 +123,15 @@ function renderBoard() {
     const v = board[i];
     b.className = 'slot' + (v === 1 ? ' on' : v === 2 ? ' joker' : '');
     const el = b.querySelector('.val');
-    if (v === 1) el.innerHTML = (boardSuit[i] >= 1 ? suitImg(boardSuit[i]) : '●');
-    else if (v === 2) el.textContent = '鬼';
-    else el.textContent = '';
+    el.innerHTML = '';
+    if (v === 1) {
+      const sp = document.createElement('span');
+      sp.className = 'slotSuit' + (boardSuit[i] >= 1 ? '' : ' empty');
+      sp.title = '点击选择花色';
+      sp.innerHTML = boardSuit[i] >= 1 ? suitImg(boardSuit[i]) : '✦';
+      sp.onclick = ev => { ev.stopPropagation(); openBoardSuitPicker(sp, i); };
+      el.appendChild(sp);
+    } else if (v === 2) el.textContent = '鬼';
   });
 }
 function syncStarterFromBoard() {
@@ -315,22 +336,23 @@ function hideWalkNav() {
   if (bp) bp.hidden = true;
 }
 function walkNext() {
-  if (!walk) return;
+  if (!walk || walk.finished) return;
   const st = walk.steps[walk.idx];
   walk.note = applyGuideAction(st.act, st.side);
   if (walk.idx < walk.steps.length - 1) { walk.idx++; walk.snaps = walk.snaps || []; walk.snaps[walk.idx] = guideSnap(); }
+  else { walk.finished = true; }
   renderWalk();
 }
 function walkPrev() {
   if (!walk || walk.idx <= 0) return;
-  walk.idx--;
+  walk.idx--; walk.finished = false;
   if (walk.snaps && walk.snaps[walk.idx]) guideRestore(walk.snaps[walk.idx]);
   renderWalk();
 }
 function walkReset() {
   if (!walk) return;
   if (walk.snaps && walk.snaps[0]) guideRestore(walk.snaps[0]);
-  walk.idx = 0;
+  walk.idx = 0; walk.finished = false;
   renderWalk();
 }
 function chooseAlt(i, b) {
@@ -343,7 +365,7 @@ function chooseAlt(i, b) {
   for (const k of Object.keys(w.alts)) if (+k > w.idx) delete w.alts[k];
   w.snaps = (w.snaps || []).slice(0, w.idx + 1);
   w.idx = w.idx + 1;
-  if (w.idx >= w.steps.length) w.idx = w.steps.length - 1;
+  if (w.idx >= w.steps.length) { w.idx = w.steps.length - 1; w.finished = !cont.length; } else w.finished = false;
   w.snaps[w.idx] = guideSnap();
   renderWalk();
 }
@@ -371,7 +393,8 @@ function renderWalk() {
   if (cur) hlActions([cur.act]);
   const nav = $('tableNav'); if (nav) nav.hidden = false;
   const pv = $('btnPrev'); if (pv) pv.disabled = w.idx <= 0;
-  const inf = $('walkInfo'); if (inf) inf.textContent = '第 ' + (w.idx + 1) + ' / ' + w.steps.length + ' 步' + (typeof w.note === 'number' && w.note ? '（' + (w.note > 0 ? '+' : '') + w.note + ' 分）' : '');
+  const ap = $('btnApply'); if (ap) ap.disabled = !!w.finished;
+  const inf = $('walkInfo'); if (inf) inf.textContent = '第 ' + (w.idx + 1) + ' / ' + w.steps.length + ' 步' + (typeof w.note === 'number' && w.note ? '（' + (w.note > 0 ? '+' : '') + w.note + ' 分）' : '') + (w.finished ? '（终局）' : '');
   const bp = $('branchPanel'), bv = $('branchView');
   const al = w.alts[w.idx];
   if (bp && bv) {
@@ -463,6 +486,7 @@ function renderDeck() {
 async function doQuery() {
   const starter = +$('starter').value;
   if (!(starter >= 1)) { msg('请先选择起始牌（或点识别开局截图）'); return; }
+  if (!board.some(v => v)) { board[starter - 1] = 1; renderBoard(); }
   if (hands.me.some(v => v < 0) || hands.opp.some(v => v < 0)) { msg('请先把 8 张手牌填全（可截图识别后手改）'); return; }
   const a = hands.me.slice().sort((x, y) => x - y).join(',');
   const b = hands.opp.slice().sort((x, y) => x - y).join(',');
