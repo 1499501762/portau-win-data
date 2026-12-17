@@ -525,8 +525,9 @@ function renderProgress(p) {
   h += '<div class="pgline">必胜指导覆盖率：<b>' + (gd.covered || 0).toLocaleString() + ' / ' + n.toLocaleString() + ' = ' + (gd.coveragePct || 0) + '%</b>（占必胜局面 ' + (gd.coverageOfWinPct || 0) + '%）</div>';
   h += bar(gd.covered || 0, n);
   for (const t of (p.tiers || [])) {
-    h += '<div class="pgline">' + fmtBudget(t.budget) + ' 档：' + (t.n || 0).toLocaleString() + ' / ' + (t.expected || 0).toLocaleString() + '　(W ' + (t.w || 0).toLocaleString() + ' / U ' + (t.u || 0).toLocaleString() + ')' + (t.running ? '　⏳ 进行中' : '　✅ 完成') + '</div>';
-    h += bar(t.n || 0, t.expected || 1);
+    const wPct = (100 * (t.w || 0) / n).toFixed(1);
+    h += '<div class="pgline">' + fmtBudget(t.budget) + ' 档：已解出 <b>' + (t.w || 0).toLocaleString() + ' / ' + n.toLocaleString() + ' = ' + wPct + '%</b>（本档处理 ' + (t.n || 0).toLocaleString() + ' / ' + (t.expected || 0).toLocaleString() + '，U ' + (t.u || 0).toLocaleString() + '）' + (t.running ? '　⏳ 进行中' : '　✅ 完成') + '</div>';
+    h += bar(t.w || 0, n);
   }
   h += '<div class="hint">更新于 ' + (p.updatedAt || '') + '</div>';
   el.innerHTML = h;
