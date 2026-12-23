@@ -1,1 +1,1 @@
-{"updatedAt":"2026-12-23T10:17:13.841Z","total":151856,"status":{"W":90818,"U":61038,"L":0},"guidance":{"covered":90818,"coveragePct":59.81,"coverageOfWinPct":100},"tiers":[{"budget":30000,"expected":151856,"n":151856,"w":90818,"u":61038,"l":0,"running":false}]}
+{"updatedAt":"2026-12-23T10:25:36.969Z","total":151856,"status":{"W":77050,"U":74806,"L":0},"guidance":{"covered":77050,"coveragePct":50.74,"coverageOfWinPct":100},"tiers":[{"budget":30000,"expected":151856,"n":151856,"w":77050,"u":74806,"l":0,"running":false}]}
