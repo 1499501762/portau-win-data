@@ -208,10 +208,11 @@ async function lookupClass(key) {
   }
   return bucketCache.get(bi)[key] || null;
 }
-function statusText(c) {
-  if (c === 'W') return '<span class="st w">必胜</span>';
+function statusText(c, pv) {
+  const pct = (pv != null) ? ' <small>' + Math.round(pv * 100) + '%</small>' : '';
+  if (c === 'W') return '<span class="st w">必胜</span>' + pct;
   if (c === 'U') return '<span class="st u">未定</span>';
-  if (c === 'L') return '<span class="st l">无必胜</span>';
+  if (c === 'L') return '<span class="st l">无必胜</span>' + pct;
   return '<span class="st na">—</span>';
 }
 function obsPattern() {
@@ -422,9 +423,10 @@ function showGuidance(rec, oi, turn) {
   const st = (rec.s || '----')[oi * 2 + turn];
   const g = (rec.g && rec.g[oi * 2 + turn]) || '';
   const str = (rec.t && rec.t[oi * 2 + turn]) || '';
-  let h = '<h3>必胜指导</h3>';
-  if (st !== 'W') {
-    h += '<div class="hint">该局面：' + (st === 'U' ? '未定（预算内未判定）' : st === 'L' ? '无必胜' : '—') + '，没有必胜指导。</div>';
+  const pv = (rec.p && rec.p[oi * 2 + turn] != null) ? rec.p[oi * 2 + turn] : null;
+  let h = '<h3>' + (st === 'W' ? '必胜指导' : (st === 'L' ? '最优指导（无必胜）' : '指导')) + '</h3>' + (pv != null ? '<div class="hint">最优胜率：约 <b>' + Math.round(pv * 100) + '%</b></div>' : '');
+  if (st !== 'W' && !(st === 'L' && str)) {
+    h += '<div class="hint">该局面：' + (st === 'U' ? '未定（预算内未判定）' : st === 'L' ? '无必胜' : '—') + '，没有指导。</div>';
     el.innerHTML = h; hlActions([]); return;
   }
   if (!str) {
@@ -460,10 +462,10 @@ function renderResult() {
   const lbl = str => str.split(',').map(x => rankName(+x)).join(' ');
   let h = '<div class="kv"><span>开局键</span><code>' + keyNow + '</code><span>种子数</span><code>' + (recNow.c || '?') + '</code></div>';
   h += '<table class="stt"><tr><th>我方手牌</th><th>谁先手</th><th>判定</th></tr>';
-  h += '<tr class="cur"><td>' + lbl(mine) + '</td><td>我方</td><td>' + statusText(s[oi * 2]) + '</td></tr>';
-  h += '<tr class="cur"><td>' + lbl(mine) + '</td><td>对方</td><td>' + statusText(s[oi * 2 + 1]) + '</td></tr>';
-  h += '<tr><td>' + lbl(other) + '</td><td>我方</td><td>' + statusText(s[(1 - oi) * 2]) + '</td></tr>';
-  h += '<tr><td>' + lbl(other) + '</td><td>对方</td><td>' + statusText(s[(1 - oi) * 2 + 1]) + '</td></tr>';
+  h += '<tr class="cur"><td>' + lbl(mine) + '</td><td>我方</td><td>' + statusText(s[oi * 2], recNow.p ? recNow.p[oi * 2] : null) + '</td></tr>';
+  h += '<tr class="cur"><td>' + lbl(mine) + '</td><td>对方</td><td>' + statusText(s[oi * 2 + 1], recNow.p ? recNow.p[oi * 2 + 1] : null) + '</td></tr>';
+  h += '<tr><td>' + lbl(other) + '</td><td>我方</td><td>' + statusText(s[(1 - oi) * 2], recNow.p ? recNow.p[(1 - oi) * 2] : null) + '</td></tr>';
+  h += '<tr><td>' + lbl(other) + '</td><td>对方</td><td>' + statusText(s[(1 - oi) * 2 + 1], recNow.p ? recNow.p[(1 - oi) * 2 + 1] : null) + '</td></tr>';
   h += '</table>';
   $('result').innerHTML = h;
 }
