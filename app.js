@@ -424,7 +424,7 @@ function showGuidance(rec, oi, turn) {
   const g = (rec.g && rec.g[oi * 2 + turn]) || '';
   const str = (rec.t && rec.t[oi * 2 + turn]) || '';
   const pv = (rec.p && rec.p[oi * 2 + turn] != null) ? rec.p[oi * 2 + turn] : null;
-  let h = '<h3>' + (st === 'W' ? '必胜指导' : (st === 'L' ? '最优指导（无必胜）' : '指导')) + '</h3>' + (pv != null ? '<div class="hint">最优胜率：约 <b>' + Math.round(pv * 100) + '%</b></div>' : '');
+  let h = '<h3>' + (st === 'W' ? '必胜指导' : (st === 'L' ? '最优指导（无必胜）' : '指导')) + '</h3>' + (pv != null ? '<div class="hint">胜率（估计）：约 <b>' + Math.round(pv * 100) + '%</b></div>' : '');
   if (st !== 'W' && !(st === 'L' && str)) {
     h += '<div class="hint">该局面：' + (st === 'U' ? '未定（预算内未判定）' : st === 'L' ? '无必胜' : '—') + '，没有指导。</div>';
     el.innerHTML = h; hlActions([]); return;
